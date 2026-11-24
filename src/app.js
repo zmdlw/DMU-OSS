@@ -299,7 +299,9 @@ function download(filename, content, type) {
 $("export-ics").addEventListener("click", () => {
   const ev = visibleEvents();
   if (!ev.length) return alert("내보낼 일정이 없어요.");
-  download("학기일정.ics", toICS(ev, { calName: "DMU 학기 일정" }), "text/calendar;charset=utf-8");
+  const alarmValue = $("alarm-days").value;
+  const alarmDays = alarmValue === "" ? null : Number(alarmValue);
+  download("학기일정.ics", toICS(ev, { calName: "DMU 학기 일정", alarmDays }), "text/calendar;charset=utf-8");
 });
 
 $("export-csv").addEventListener("click", () => {

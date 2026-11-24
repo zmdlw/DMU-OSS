@@ -69,6 +69,15 @@
     <!-- 3. 목록 + 내보내기 -->
     <section class="card">
       <h2>3. 일정 목록 · 내보내기</h2>
+      <label class="alarm">.ics 알림 (시험·과제·발표)
+        <select id="alarm-days">
+          <option value="">알림 없음</option>
+          <option value="0">당일 오전 9시</option>
+          <option value="1" selected>하루 전 오전 9시</option>
+          <option value="3">3일 전 오전 9시</option>
+          <option value="7">일주일 전 오전 9시</option>
+        </select>
+      </label>
       <div class="buttons">
         <button id="export-ics">📥 캘린더 파일(.ics) 받기</button>
         <button id="export-csv" class="secondary">CSV(엑셀) 받기</button>
