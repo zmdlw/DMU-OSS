@@ -98,6 +98,10 @@ test(".ics 알림은 시험·과제·발표에만", () => {
   assert.strictEqual((ics.match(/BEGIN:VALARM/g) || []).length, important);
   assert.strictEqual((ics.match(/END:VALARM/g) || []).length, important);
   assert.ok(ics.includes("TRIGGER:-PT15H"));
+  // 알림 설명(DESCRIPTION)이 길어도 한 줄 75바이트 규칙을 지켜야 함
+  for (const line of ics.split("\r\n")) {
+    assert.ok(Buffer.byteLength(line, "utf8") <= 75, "75바이트 초과: " + line);
+  }
   // 알림 블록은 항상 일정(VEVENT) 안에 있어야 함
   for (const block of ics.split("BEGIN:VEVENT").slice(1)) {
     const body = block.split("END:VEVENT")[0];
