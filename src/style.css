@@ -141,6 +141,28 @@ button.delete {
   padding: 4px 6px;
 }
 
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border: 2px dashed #cbd2d9;
+  border-radius: 8px;
+  background: #f8f9fb;
+}
+
+.upload.dragover {
+  border-color: var(--blue);
+  background: #eef2ff;
+}
+
+.upload-hint {
+  font-size: 0.85rem;
+  color: var(--ink2);
+}
+
 label.alarm {
   max-width: 260px;
 }

@@ -16,6 +16,12 @@
     <!-- 1. 과목 입력 -->
     <section class="card">
       <h2>1. 과목 추가</h2>
+
+      <div id="drop-zone" class="upload">
+        <button id="pick-file" type="button">📄 강의계획서 PDF 불러오기</button>
+        <input id="syllabus-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+        <span class="upload-hint">학교 강의계획서 PDF를 고르거나 여기로 끌어다 놓으면 과목명·요일·개강일까지 채워져요</span>
+      </div>
       <div class="form-grid">
         <label>과목명
           <input id="course-name" type="text" placeholder="예) 자바프로그래밍" />
@@ -35,7 +41,7 @@
         </label>
       </div>
 
-      <label class="block">강의계획서 주차별 계획 (표를 그대로 복사해서 붙여 넣어도 돼요)
+      <label class="block">강의계획서 주차별 계획 (PDF를 불러오거나, 표를 그대로 복사해서 붙여 넣어도 돼요)
         <textarea id="syllabus" rows="9" placeholder="1주차	오리엔테이션&#10;2주차	변수와 타입 / 과제 1 제출&#10;8주차	중간고사&#10;..."></textarea>
       </label>
 
