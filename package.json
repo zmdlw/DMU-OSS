@@ -1,0 +1,13 @@
+{
+  "name": "dmu-syllabus-calendar",
+  "version": "1.0.0",
+  "description": "강의계획서를 붙여 넣으면 시험·과제·발표·휴강 날짜를 찾아 캘린더(.ics)로 만들어 주는 웹앱",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node test/schedule.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
