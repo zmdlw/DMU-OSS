@@ -214,10 +214,25 @@ function foldLine(line) {
   return out.join("\r\n ");
 }
 
+/** 알림을 넣을 일정 종류 (수업·휴강은 알림 없음) */
+const ALARM_TYPES = ["exam", "present", "task"];
+
+/**
+ * 알림 시각 → iCalendar TRIGGER 값
+ * 하루 종일 일정은 그날 0시가 기준이라, "N일 전 오전 9시"로 맞춘다.
+ *   0일 전 → PT9H (당일 9시), 1일 전 → -PT15H (전날 9시), 3일 전 → -PT63H
+ * @param {number} daysBefore 0 이상 정수
+ */
+function alarmTrigger(daysBefore) {
+  const hours = daysBefore * 24 - 9;
+  return hours <= 0 ? `PT${-hours}H` : `-PT${hours}H`;
+}
+
 /**
  * 일정 목록 → .ics 문자열 (하루 종일 일정)
  * @param {Array} events
- * @param {{calName?:string, now?:Date}} opt
+ * @param {{calName?:string, now?:Date, alarmDays?:number|null}} opt
+ *   alarmDays: 시험·과제·발표에 며칠 전 오전 9시 알림을 넣을지 (없으면 알림 없음)
  */
 function toICS(events, opt = {}) {
   const calName = opt.calName || "DMU 학기 일정";
@@ -232,6 +247,7 @@ function toICS(events, opt = {}) {
     `X-WR-CALNAME:${icsEscape(calName)}`,
     "X-WR-TIMEZONE:Asia/Seoul",
   ];
+  const alarmDays = Number.isInteger(opt.alarmDays) && opt.alarmDays >= 0 ? opt.alarmDays : null;
   events.forEach((e, i) => {
     const start = e.date.replace(/-/g, "");
     const end = fmtDate(addDays(parseDate(e.date), 1)).replace(/-/g, "");
@@ -243,9 +259,18 @@ function toICS(events, opt = {}) {
       `DTEND;VALUE=DATE:${end}`,
       `SUMMARY:${icsEscape(`[${e.course}] ${typeLabel(e.type)}: ${e.title}`)}`,
       `CATEGORIES:${icsEscape(typeLabel(e.type))}`,
-      `DESCRIPTION:${icsEscape(`${e.week}주차 · ${e.course}`)}`,
-      "END:VEVENT"
+      `DESCRIPTION:${icsEscape(`${e.week}주차 · ${e.course}`)}`
     );
+    if (alarmDays !== null && ALARM_TYPES.includes(e.type)) {
+      lines.push(
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${icsEscape(`[${e.course}] ${typeLabel(e.type)}: ${e.title}`)}`,
+        `TRIGGER:${alarmTrigger(alarmDays)}`,
+        "END:VALARM"
+      );
+    }
+    lines.push("END:VEVENT");
   });
   lines.push("END:VCALENDAR");
   return lines.map(foldLine).join("\r\n") + "\r\n";
@@ -272,6 +297,6 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     TYPES, DAY_NAMES, parseDate, fmtDate, addDays, mondayOf, weekToDate, findExplicitDate,
     matchWeekHeader, detectType, splitWeeks, splitPhrases, parseSyllabus, typeLabel,
-    toICS, toCSV, foldLine,
+    toICS, toCSV, foldLine, alarmTrigger,
   };
 }

@@ -69,6 +69,15 @@
     <!-- 3. 목록 + 내보내기 -->
     <section class="card">
       <h2>3. 일정 목록 · 내보내기</h2>
+      <label class="alarm">.ics 알림 (시험·과제·발표)
+        <select id="alarm-days">
+          <option value="">알림 없음</option>
+          <option value="0">당일 오전 9시</option>
+          <option value="1" selected>하루 전 오전 9시</option>
+          <option value="3">3일 전 오전 9시</option>
+          <option value="7">일주일 전 오전 9시</option>
+        </select>
+      </label>
       <div class="buttons">
         <button id="export-ics">📥 캘린더 파일(.ics) 받기</button>
         <button id="export-csv" class="secondary">CSV(엑셀) 받기</button>
@@ -82,6 +91,7 @@
           <li><b>가져오기</b>에서 받은 파일을 선택하고, 넣을 캘린더를 고른 뒤 <b>가져오기</b>.</li>
         </ol>
         <p>아이폰은 .ics 파일을 열면 바로 '캘린더에 추가'가 떠요. 미리 '학기 일정' 캘린더를 새로 만들어 두면 나중에 한 번에 지우기 편해요.</p>
+        <p><b>알림</b>은 위 메뉴에서 고른 시점(오전 9시)으로 시험·과제·발표 일정에만 들어가요. 아이폰·맥 캘린더와 아웃룩에서 적용되고, 구글 캘린더는 파일 속 알림 대신 그 캘린더의 기본 알림 설정을 써요.</p>
       </details>
       <div class="table-wrap">
         <table>
