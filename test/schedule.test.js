@@ -84,6 +84,42 @@ test(".ics 형식", () => {
   }
 });
 
+test(".ics 알림 시각 계산", () => {
+  assert.strictEqual(S.alarmTrigger(0), "PT9H");    // 당일 9시
+  assert.strictEqual(S.alarmTrigger(1), "-PT15H");  // 전날 9시
+  assert.strictEqual(S.alarmTrigger(3), "-PT63H");  // 3일 전 9시
+  assert.strictEqual(S.alarmTrigger(7), "-PT159H"); // 일주일 전 9시
+});
+
+test(".ics 알림은 시험·과제·발표에만", () => {
+  const ev = S.parseSyllabus(sample, opt); // 수업 일정 포함
+  const ics = S.toICS(ev, { alarmDays: 1, now: new Date(Date.UTC(2026, 10, 26)) });
+  const important = ev.filter((e) => ["exam", "task", "present"].includes(e.type)).length;
+  assert.strictEqual((ics.match(/BEGIN:VALARM/g) || []).length, important);
+  assert.strictEqual((ics.match(/END:VALARM/g) || []).length, important);
+  assert.ok(ics.includes("TRIGGER:-PT15H"));
+  // 알림 블록은 항상 일정(VEVENT) 안에 있어야 함
+  for (const block of ics.split("BEGIN:VEVENT").slice(1)) {
+    const body = block.split("END:VEVENT")[0];
+    assert.strictEqual(body.includes("BEGIN:VALARM"), body.includes("END:VALARM"));
+  }
+});
+
+test(".ics 알림 옵션 없으면 알림 없음", () => {
+  const ev = S.parseSyllabus(sample, opt);
+  assert.ok(!S.toICS(ev).includes("VALARM"));
+  assert.ok(!S.toICS(ev, { alarmDays: null }).includes("VALARM"));
+  assert.ok(!S.toICS(ev, { alarmDays: -1 }).includes("VALARM"));
+});
+
+test("날짜 표현 더 보기", () => {
+  assert.strictEqual(S.findExplicitDate("실습과제 1 제출(9/18까지)", "2026-09-01"), "2026-09-18");
+  assert.strictEqual(S.findExplicitDate("11월 20일까지 제출", "2026-09-01"), "2026-11-20");
+  assert.strictEqual(S.findExplicitDate("09.07 개강", "2026-09-01"), "2026-09-07");
+  assert.strictEqual(S.findExplicitDate("3.14 원주율 실습", "2027-03-02"), "2027-03-14");
+  assert.strictEqual(S.findExplicitDate("버전 1.2.3 설치", "2026-09-01"), null); // 버전 번호는 날짜 아님
+});
+
 test("CSV 형식", () => {
   const csv = S.toCSV([{ date: "2026-10-21", title: "중간고사", type: "exam", course: "자바", week: 8 }]);
   assert.ok(csv.includes('"2026-10-21","수","자바","시험","8","중간고사"'));
