@@ -8,7 +8,7 @@ const TYPES = {
   exam:    { label: "시험", pattern: /중간고사|기말고사|중간시험|기말시험|시험|퀴즈|quiz/i },
   present: { label: "발표", pattern: /발표/ },
   task:    { label: "과제", pattern: /과제|레포트|리포트|보고서|제출|마감/ },
-  off:     { label: "휴강", pattern: /휴강|공휴일|휴일|추석|설날|개천절|한글날|성탄절|보강/ },
+  off:     { label: "휴강", pattern: /휴강|공휴일|휴일|연휴|개교기념일|추석|설날|개천절|한글날|성탄절|보강/ },
 };
 const TYPE_ORDER = ["exam", "present", "task", "off"];
 const CLASS_LABEL = "수업";
