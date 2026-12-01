@@ -90,6 +90,121 @@ $("load-sample").addEventListener("click", () => {
   showMessage("예시를 불러왔어요. '일정 만들기'를 눌러 보세요.");
 });
 
+// ---------------------------------------------------------------- 강의계획서 파일 불러오기 (PDF · txt)
+const PDFJS_FILES = ["lib/pdfjs/pdf.min.js", "lib/pdfjs/pdf.worker.min.js"];
+
+/** <script> 를 필요할 때만 붙임 (pdf.js 가 커서 처음부터 읽지 않음) — 더블클릭 실행(file://)에서도 동작 */
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = src;
+    el.onload = resolve;
+    el.onerror = () => reject(new Error(src + " 파일을 읽지 못했어요."));
+    document.head.appendChild(el);
+  });
+}
+
+async function loadPdfJs() {
+  if (!window.pdfjsLib || !window.pdfjsWorker) {
+    for (const src of PDFJS_FILES) await loadScript(src);
+  }
+  return window.pdfjsLib;
+}
+
+/** PDF → 텍스트 (줄바꿈 유지) */
+async function pdfToText(file) {
+  const pdfjsLib = await loadPdfJs();
+  const data = new Uint8Array(await file.arrayBuffer());
+  const task = pdfjsLib.getDocument({ data, verbosity: 0 });
+  const doc = await task.promise;
+  let text = "";
+  for (let i = 1; i <= doc.numPages; i++) {
+    const content = await (await doc.getPage(i)).getTextContent();
+    for (const item of content.items) {
+      text += item.str;
+      if (item.hasEOL) text += "\n";
+    }
+    text += "\n";
+  }
+  await task.destroy();
+  return text;
+}
+
+/** 강의계획서에서 찾은 과목명·요일·개강일을 입력칸에 채우고, 채운 항목 이름을 돌려줌 */
+function applyCourseInfo(text) {
+  const info = extractCourseInfo(text);
+  const filled = [];
+  if (info.course) {
+    $("course-name").value = info.course;
+    filled.push("과목명");
+  }
+  if (info.classDay !== undefined && $("class-day").querySelector(`option[value="${info.classDay}"]`)) {
+    $("class-day").value = String(info.classDay);
+    filled.push("수업 요일");
+  }
+  if (info.semesterStart) {
+    $("semester-start").value = info.semesterStart;
+    filled.push("개강일");
+  }
+  return filled;
+}
+
+async function loadSyllabusFile(file) {
+  if (!file) return;
+  const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+  showMessage(isPdf ? "PDF를 읽는 중이에요…" : "파일을 읽는 중이에요…");
+  try {
+    const text = isPdf ? await pdfToText(file) : await file.text();
+    if (!text.trim()) {
+      return showMessage("글자를 찾지 못했어요. 스캔한 이미지 PDF는 읽을 수 없어서, 내용을 직접 붙여 넣어 주세요.", true);
+    }
+    $("syllabus").value = text;
+    const filled = applyCourseInfo(text);
+    const weeks = splitWeeks(text).length;
+    if (!weeks) {
+      return showMessage("파일은 읽었는데 'N주차' 계획을 찾지 못했어요. 아래 내용을 확인해 주세요.", true);
+    }
+    showMessage(
+      `'${file.name}'에서 ${weeks}주치 계획을 읽었어요.` +
+        (filled.length ? ` ${filled.join("·")}을 채웠으니 확인하고 '일정 만들기'를 눌러 주세요.` : " 과목명·개강일·요일을 확인하고 '일정 만들기'를 눌러 주세요.")
+    );
+  } catch (err) {
+    console.error(err);
+    showMessage("파일을 읽지 못했어요: " + err.message, true);
+  }
+}
+
+$("pick-file").addEventListener("click", () => $("syllabus-file").click());
+$("syllabus-file").addEventListener("change", (e) => {
+  loadSyllabusFile(e.target.files[0]);
+  e.target.value = ""; // 같은 파일을 다시 골라도 동작
+});
+
+// 끌어다 놓기: 업로드 칸이나 입력창 어디에 놓아도 됨
+for (const id of ["drop-zone", "syllabus"]) {
+  const el = $(id);
+  el.addEventListener("dragover", (e) => {
+    if (![...e.dataTransfer.types].includes("Files")) return;
+    e.preventDefault();
+    $("drop-zone").classList.add("dragover");
+  });
+  el.addEventListener("dragleave", () => $("drop-zone").classList.remove("dragover"));
+  el.addEventListener("drop", (e) => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
+    $("drop-zone").classList.remove("dragover");
+    loadSyllabusFile(e.dataTransfer.files[0]);
+  });
+}
+
+// PDF 내용을 복사해서 붙여 넣어도 과목 정보 채우기
+$("syllabus").addEventListener("paste", () => {
+  setTimeout(() => {
+    const filled = applyCourseInfo($("syllabus").value);
+    if (filled.length) showMessage(`붙여 넣은 내용에서 ${filled.join("·")}을 채웠어요. 확인하고 '일정 만들기'를 눌러 주세요.`);
+  }, 0);
+});
+
 $("add-course").addEventListener("click", () => {
   const name = $("course-name").value.trim();
   const start = $("semester-start").value;

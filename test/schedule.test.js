@@ -124,6 +124,84 @@ test("날짜 표현 더 보기", () => {
   assert.strictEqual(S.findExplicitDate("버전 1.2.3 설치", "2026-09-01"), null); // 버전 번호는 날짜 아님
 });
 
+// ---------------------------------------------------------------- 학교 강의계획서 PDF 형식
+const dmu = fs.readFileSync(path.join(__dirname, "../samples/dmu_recreation_syllabus.txt"), "utf8");
+
+test("PDF 머리글·바닥글 걸러내기", () => {
+  assert.ok(S.isNoiseLine("강 의 계 획 서"));
+  assert.ok(S.isNoiseLine("홍길동/000.000.000.000 2/5 12/02/26 00:34"));
+  assert.ok(S.isNoiseLine('"전문성과 인성의 산실,'));
+  assert.ok(S.isNoiseLine('최고의 직업교육선도대학"'));
+  assert.ok(!S.isNoiseLine("과제,시험,기타 자기소개"));
+});
+
+test("'N 주차' 머리말이 있으면 번호 목록은 주차가 아님", () => {
+  const weeks = S.splitWeeks("1 주차 [1주]\n학습주제 오리엔테이션\n목표및 내용\n1. 담당 교수 소개\n2. 평가 방법 안내\n2 주차 [2주]\n학습주제 여가의 이해");
+  assert.deepStrictEqual(weeks.map((w) => w.week), [1, 2]);
+  assert.strictEqual(weeks[0].note, "1주");
+  assert.deepStrictEqual(weeks[0].fields.topic, ["오리엔테이션"]);
+  assert.strictEqual(S.matchStrictWeekHeader("12주차까지 보고서 제출"), null);
+});
+
+test("학사일정 메모 읽기", () => {
+  assert.deepStrictEqual(S.splitNote("5주, 추석연휴 보강(9/24->10/1), 추석 보강(9/25->10/7)"), [
+    "추석연휴 보강(9/24->10/1)",
+    "추석 보강(9/25->10/7)",
+  ]);
+  const st = "2026-08-25";
+  assert.deepStrictEqual(S.analyzeNote("중간고사(10/19~10/23)", st), { label: "중간고사", from: "2026-10-19", to: "2026-10-23" });
+  assert.deepStrictEqual(S.analyzeNote("한글날 보강(10/9->10/16)", st), { label: "한글날 보강", moveFrom: "2026-10-09", moveTo: "2026-10-16" });
+  assert.deepStrictEqual(S.analyzeNote("개강일(8/25)", st), { label: "개강일", date: "2026-08-25" });
+});
+
+test("과목명·요일·개강일 자동 찾기", () => {
+  assert.deepStrictEqual(S.extractCourseInfo(dmu), {
+    course: "레크리에이션과여가생활",
+    classDay: 2, // 화요일
+    semesterStart: "2026-08-25",
+  });
+  assert.deepStrictEqual(S.extractCourseInfo("1주차 오리엔테이션"), {});
+});
+
+test("학교 강의계획서 PDF 전체 파싱", () => {
+  const info = S.extractCourseInfo(dmu);
+  const ev = S.parseSyllabus(dmu, { ...info, course: info.course });
+  const of = (type) => ev.filter((e) => e.type === type);
+
+  // 시험은 메모의 시험 기간 안 수업일(화)로
+  assert.deepStrictEqual(of("exam").map((e) => [e.date, e.title]), [
+    ["2026-10-20", "중간고사"],
+    ["2026-12-08", "기말고사"],
+  ]);
+  // 9~14주차 '조별 프로그램 발표 및 운영'
+  assert.strictEqual(of("present").length, 6);
+  assert.strictEqual(of("present")[0].date, "2026-10-27");
+  // 수업: 시험 주(8, 15) 빼고 13번, 과제 칸 메모는 제목에 붙음
+  const classes = of("class");
+  assert.strictEqual(classes.length, 13);
+  assert.ok(classes.find((e) => e.week === 2).title.includes("자기소개"));
+  assert.ok(classes.find((e) => e.week === 6).title.includes("강당(체육관 실습)"));
+  // 페이지가 바뀌어도 이어짐, 마지막 안내문·목표 칸 설명은 일정이 아님
+  assert.ok(classes.find((e) => e.week === 10).title.includes("강당"));
+  assert.ok(!ev.some((e) => /장애학생|시험지|이론시험|여가계획작성/.test(e.title)));
+  // 모든 일정이 화요일
+  assert.ok(ev.every((e) => S.parseDate(e.date).getDay() === 2));
+});
+
+test("휴일 수업은 보강일로, 메모의 휴일은 휴강으로", () => {
+  // 월요일 수업이면 6주차(10/5 개천절 대체휴일) 수업이 10/6 으로 옮겨짐
+  const info = S.extractCourseInfo(dmu);
+  const mon = S.parseSyllabus(dmu, { ...info, classDay: 1 });
+  const w6 = mon.find((e) => e.week === 6 && e.type === "class");
+  assert.strictEqual(w6.date, "2026-10-06");
+  assert.ok(w6.title.endsWith("(보강)"));
+
+  const text = "1주차 [1주, 개강일(9/1)]\n학습주제 오리엔테이션\n10주차 [10주, 개교기념일(11/4)]\n학습주제 인터페이스";
+  const ev = S.parseSyllabus(text, { course: "자바", semesterStart: "2026-09-01", classDay: 3 });
+  assert.ok(ev.some((e) => e.type === "off" && e.date === "2026-11-04"));
+  assert.ok(!ev.some((e) => e.type === "class" && e.week === 10));
+});
+
 test("CSV 형식", () => {
   const csv = S.toCSV([{ date: "2026-10-21", title: "중간고사", type: "exam", course: "자바", week: 8 }]);
   assert.ok(csv.includes('"2026-10-21","수","자바","시험","8","중간고사"'));
